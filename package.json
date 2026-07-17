@@ -1,0 +1,14 @@
+{
+  "name": "pi-rsg-transform",
+  "version": "0.1.0",
+  "description": "Transform reverse-engineered specification artifacts from pi-rsg into team-standard SDD and CDD documentation.",
+  "keywords": ["pi-package", "documentation", "SDD", "CDD", "design-docs"],
+  "license": "MIT",
+  "pi": {
+    "skills": ["./skills"]
+  },
+  "dependencies": {},
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

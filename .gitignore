@@ -1,0 +1,19 @@
+# Dependencies
+node_modules/
+
+# pi-rsg artifacts
+.pi-rsg/
+
+# IDE
+.idea/
+
+# Logs
+*.log
+
+# macOS
+.DS_Store
+
+# Temporary files
+tmp/
+temp/
+.plans/
