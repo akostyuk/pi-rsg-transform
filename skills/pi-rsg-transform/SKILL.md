@@ -15,6 +15,18 @@ team's documentation process.
 using the transform skill, generate SDD/CDD for: /path/to/.pi-rsg
 ```
 
+## Setup
+
+Install **pi-mermaid** extension for full Mermaid validation in the TUI:
+
+```bash
+pi install npm:pi-mermaid
+```
+
+After installation, enter `/reload` or restart Pi. The extension renders Mermaid diagrams as ASCII inside the TUI and uses Mermaid's parser for syntax validation.
+
+> **Note:** Even without pi-mermaid installed, the skill's `scripts/validate-mermaid.sh` works — it uses the globally installed `mermaid` package (already present in `~/.pi/agent/npm/node_modules/mermaid`). However, you lose TUI rendering and automatic parse-error notifications.
+
 ## Overview
 
 This skill reads pi-rsg artifacts (`.pi-rsg/final/*.md`, `inventory.json`, `wbs.json`, `questions.json`)
@@ -23,10 +35,10 @@ and generates:
 - **SDD** (System Design Doc) — one per scope, following bundled SDD template
 - **CDD** (Component Design Docs) — one per component, following bundled CDD template
 
-Output is saved to `.pi-rsg/transformed/` following the team's artifact organization rules:
+Output is saved to `artifacts/` in the current working directory, following the team's artifact organization rules:
 
 ```
-.pi-rsg/transformed/
+artifacts/
 ├── SDD/
 │   └── SDD-001-<scope-name>/
 │       ├── CDD-001-1-<component-a>.md
@@ -71,7 +83,7 @@ Output is saved to `.pi-rsg/transformed/` following the team's artifact organiza
    **4a. Finding next SDD number:**
    ```bash
    # Find all existing SDD files and extract numbers
-   find .pi-rsg/transformed/SDD -name "SDD-*.md" 2>/dev/null | \
+   find artifacts/SDD -name "SDD-*.md" 2>/dev/null | \
      grep -oP 'SDD-\K[0-9]+' | sort -rn | head -1
    ```
    - If files found → take max number + 1
@@ -81,7 +93,7 @@ Output is saved to `.pi-rsg/transformed/` following the team's artifact organiza
    **4b. Finding next CDD number (for standalone CDD without SDD):**
    ```bash
    # Find all existing standalone CDD files and extract numbers
-   find .pi-rsg/transformed/CDD -maxdepth 1 -name "CDD-*.md" 2>/dev/null | \
+   find artifacts/CDD -maxdepth 1 -name "CDD-*.md" 2>/dev/null | \
      grep -oP 'CDD-\K[0-9]+' | sort -rn | head -1
    ```
    - If files found → take max number + 1
@@ -91,7 +103,7 @@ Output is saved to `.pi-rsg/transformed/` following the team's artifact organiza
    **4c. Checking existing CDDs under each SDD:**
    ```bash
    # For each found SDD, check the number of child CDDs
-   find .pi-rsg/transformed/SDD -path "*/CDD-*.md" 2>/dev/null
+   find artifacts/SDD -path "*/CDD-*.md" 2>/dev/null
    ```
    - Needed for determining local K-number in CDD-NNN-K-component.md
    - K = number of existing CDDs under this SDD + 1
@@ -135,7 +147,7 @@ Output is saved to `.pi-rsg/transformed/` following the team's artifact organiza
     }
   ],
   "sdd_file": "SDD-002-transport-layer.md",
-  "output_dir": "/path/to/.pi-rsg/transformed/SDD/SDD-002-transport-layer"
+  "output_dir": "/path/to/artifacts/SDD/SDD-002-transport-layer"
 }
 ```
 
@@ -229,7 +241,7 @@ Output is saved to `.pi-rsg/transformed/` following the team's artifact organiza
   - `output_language: "ru"` → `templates/ru/sdd-template.md`
   - `output_language: "en"` → `templates/en/sdd-template.md`
 - Assemble all sections into `SDD-{NNN}-{scope-name}.md` using selected template
-- Save to `.pi-rsg/transformed/SDD/SDD-{NNN}-{scope-name}/SDD-{NNN}-{scope-name}.md`
+- Save to `artifacts/SDD/SDD-{NNN}-{scope-name}/SDD-{NNN}-{scope-name}.md`
 
 ---
 
@@ -300,8 +312,8 @@ Output is saved to `.pi-rsg/transformed/` following the team's artifact organiza
   - `output_language: "ru"` → `templates/ru/cdd-template.md`
   - `output_language: "en"` → `templates/en/cdd-template.md`
 - Assemble all sections into `CDD-{sdd_number}-{cdd_number}-{component-name}.md` using selected template
-- Save to `.pi-rsg/transformed/SDD/SDD-{sdd_number}-{scope-name}/CDD-{sdd_number}-{cdd_number}-{component-name}.md`
-- If SDD absent → `.pi-rsg/transformed/CDD/CDD-{next_standalone_cdd_number}-{component-name}.md`
+- Save to `artifacts/SDD/SDD-{sdd_number}-{scope-name}/CDD-{sdd_number}-{cdd_number}-{component-name}.md`
+- If SDD absent → `artifacts/CDD/CDD-{next_standalone_cdd_number}-{component-name}.md`
 - **Important:** use `sdd_number` and `cdd_number` from `scope.json`, obtained at step T0.4
 
 ---
@@ -337,7 +349,7 @@ Output is saved to `.pi-rsg/transformed/` following the team's artifact organiza
 #### Step 1: Extract All Mermaid Blocks
 ```bash
 # Find all ```mermaid blocks in all generated files
-find .pi-rsg/transformed -name "*.md" -exec grep -l '```mermaid' {} \;
+find artifacts -name "*.md" -exec grep -l '```mermaid' {} \;
 ```
 
 #### Step 2: Validate Each Block (Full Checklist)
@@ -388,6 +400,51 @@ For each found error:
 
 ---
 
+### T4b: Parse Validation (RECOMMENDED)
+
+**After T4, run the automated parse validator.** This step uses Mermaid's actual parser to catch errors the checklist might miss.
+
+#### Step 1: Run the validator
+
+```bash
+# Validate all generated artifacts
+./scripts/validate-mermaid.sh
+
+# Validate a specific directory
+./scripts/validate-mermaid.sh artifacts/SDD/
+
+# Validate a specific file
+./scripts/validate-mermaid.sh artifacts/SDD/SDD-001-transport-layer/SDD-001-transport-layer.md
+```
+
+#### Step 2: Fix parse errors
+
+The validator outputs specific parse errors to stderr (file path + line + error message). Fix each error and re-run until exit code is 0.
+
+```bash
+./scripts/validate-mermaid.sh artifacts/ && echo "✓ All diagrams valid"
+```
+
+#### Step 3: Iterative fix loop
+
+```
+bash
+for i in 1 2 3 4 5; do
+  if ./scripts/validate-mermaid.sh artifacts/; then
+    echo "✓ All diagrams passed on attempt $i"
+    break
+  fi
+  echo "Attempt $i failed, fixing errors..."
+  # agent fixes errors based on stderr output
+done
+```
+
+**Maximum 5 iterations.** If errors persist after 5 — stop with a warning and note unresolved issues in the SDD/CDD.
+
+**Why this matters:** The T4 checklist covers structural patterns, but `mermaid.parse()` catches every syntax error the real parser enforces — including edge cases the checklist doesn't enumerate.
+
+---
+
 ## Input artifacts (from pi-rsg)
 
 - `final/*.md` — chapter drafts
@@ -406,7 +463,7 @@ For each found error:
 ## Output artifacts
 
 ```
-.pi-rsg/transformed/
+artifacts/
 ├── SDD/
 │   └── SDD-001-<scope-name>/
 │       ├── SDD-001-<scope-name>.md
@@ -558,7 +615,9 @@ If a particular node needs visual emphasis, use **shape** (e.g. diamond for deci
 
 ## Key Principles
 
-- **Independence**: skill reads `.pi-rsg/` read-only, does not write there
+- **Independence**: skill reads `.pi-rsg/` read-only, does not write there; writes to `artifacts/` in the current working directory
+- **No scripts**: do not write Python, Node.js, or any other standalone scripts for artifact parsing. All parsing uses bash one-liners (`grep`, `find`, `cat`, `jq` if available). Only SDD and CDD markdown files are valid output artifacts.
+  - **Exception:** `scripts/validate-mermaid.{js,sh}` is the sole allowed script — it validates Mermaid diagrams using the globally installed `mermaid` package. Do NOT write additional scripts.
 - **Confidence labels**: preserve 🟢 VERIFIED / 🟡 INFERRED / 🔴 ASSUMED from pi-rsg
 - **Language**: output follows `goal.json.output_language` (default: Russian)
   - Templates selected from `templates/ru/` or `templates/en/` based on language

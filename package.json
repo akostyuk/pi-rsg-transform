@@ -7,7 +7,6 @@
   "pi": {
     "skills": ["./skills"]
   },
-  "dependencies": {},
   "engines": {
     "node": ">=18.0.0"
   }
