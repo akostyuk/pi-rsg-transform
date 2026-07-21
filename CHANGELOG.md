@@ -12,8 +12,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - **Exception:** `scripts/validate-mermaid.{js,sh}` — the sole allowed script for Mermaid validation
 - **pi-mermaid setup instruction**: explicit recommendation to install `pi-mermaid` extension (`pi install npm:pi-mermaid`) for full TUI rendering and parse-error notifications
 - **T4b: Parse Validation** — automated Mermaid diagram validation using `mermaid.parse()`
-  - `scripts/validate-mermaid.js` — standalone Node.js validator (uses globally installed `mermaid` package)
-  - `scripts/validate-mermaid.sh` — bash wrapper for CI-friendly invocation
+  - `scripts/validate-mermaid.sh` — smart wrapper: tries `pi-rsg`'s `validate-mermaid` (if found in tree, includes DOMPurify patch), falls back to standalone `validate-mermaid.js`
+  - `scripts/validate-mermaid.js` — standalone Node.js validator (fallback, uses globally installed `mermaid` package)
   - Iterative fix loop: up to 5 iterations, agent fixes errors from stderr
 - **Unit tests**: `tests/validate-mermaid.test.js` — vitest tests for block extraction and validation logic
 - SDD (System Design Doc) template — Russian and English versions

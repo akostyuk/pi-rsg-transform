@@ -25,7 +25,7 @@ pi install npm:pi-mermaid
 
 After installation, enter `/reload` or restart Pi. The extension renders Mermaid diagrams as ASCII inside the TUI and uses Mermaid's parser for syntax validation.
 
-> **Note:** Even without pi-mermaid installed, the skill's `scripts/validate-mermaid.sh` works — it uses the globally installed `mermaid` package (already present in `~/.pi/agent/npm/node_modules/mermaid`). However, you lose TUI rendering and automatic parse-error notifications.
+> **Note:** Without pi-mermaid, `scripts/validate-mermaid.sh` still works — it first tries to find `pi-rsg`'s `validate-mermaid` wrapper (which includes the DOMPurify patch for Mermaid v10+). If pi-rsg is not in the tree, it falls back to a standalone validator. You lose TUI rendering and automatic parse-error notifications.
 
 ## Overview
 
@@ -404,6 +404,11 @@ For each found error:
 
 **After T4, run the automated parse validator.** This step uses Mermaid's actual parser to catch errors the checklist might miss.
 
+The validator (`scripts/validate-mermaid.sh`) works in two modes:
+
+1. **If `pi-rsg` is found** anywhere up the directory tree — delegates to `pi-rsg`'s `validate-mermaid` wrapper (which includes the DOMPurify patch required for Mermaid v10+).
+2. **If `pi-rsg` is not found** — falls back to a standalone Node.js script.
+
 #### Step 1: Run the validator
 
 ```bash
@@ -419,7 +424,7 @@ For each found error:
 
 #### Step 2: Fix parse errors
 
-The validator outputs specific parse errors to stderr (file path + line + error message). Fix each error and re-run until exit code is 0.
+The validator outputs specific parse errors to stderr (file path + error message). Fix each error and re-run until exit code is 0.
 
 ```bash
 ./scripts/validate-mermaid.sh artifacts/ && echo "✓ All diagrams valid"
@@ -427,8 +432,7 @@ The validator outputs specific parse errors to stderr (file path + line + error 
 
 #### Step 3: Iterative fix loop
 
-```
-bash
+```bash
 for i in 1 2 3 4 5; do
   if ./scripts/validate-mermaid.sh artifacts/; then
     echo "✓ All diagrams passed on attempt $i"
@@ -617,7 +621,7 @@ If a particular node needs visual emphasis, use **shape** (e.g. diamond for deci
 
 - **Independence**: skill reads `.pi-rsg/` read-only, does not write there; writes to `artifacts/` in the current working directory
 - **No scripts**: do not write Python, Node.js, or any other standalone scripts for artifact parsing. All parsing uses bash one-liners (`grep`, `find`, `cat`, `jq` if available). Only SDD and CDD markdown files are valid output artifacts.
-  - **Exception:** `scripts/validate-mermaid.{js,sh}` is the sole allowed script — it validates Mermaid diagrams using the globally installed `mermaid` package. Do NOT write additional scripts.
+  - **Exception:** `scripts/validate-mermaid.{js,sh}` is the sole allowed script — it validates Mermaid diagrams. It first tries to use `pi-rsg`'s `validate-mermaid` (if found in the tree), otherwise falls back to a standalone validator. Do NOT write additional scripts.
 - **Confidence labels**: preserve 🟢 VERIFIED / 🟡 INFERRED / 🔴 ASSUMED from pi-rsg
 - **Language**: output follows `goal.json.output_language` (default: Russian)
   - Templates selected from `templates/ru/` or `templates/en/` based on language
